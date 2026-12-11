@@ -5,6 +5,7 @@ import AdminApprovals from "./AdminApprovals";
 import AdminDoctors from "./AdminDoctors";
 import AdminPatients from "./AdminPatients";
 import AdminAppointments from "./AdminAppointments";
+import AdminStudy from "./AdminStudy";
 import Toast from "../common/Toast";
 import { fetchDoctors, updateDoctorStatus, fetchAppointments, updateAppointment } from "../../utils/api";
 import { useTheme } from "../../context/ThemeContext";
@@ -77,6 +78,7 @@ export default function AdminPanel({ onLogout }) {
     { id: "doctors", label: `Doctor Directory (${doctors.length})` },
     { id: "patients", label: "Patient Directory" },
     { id: "appointments", label: "System Appointments" },
+    { id: "study", label: "Feedback Study" },
   ];
 
   return (
@@ -149,6 +151,8 @@ export default function AdminPanel({ onLogout }) {
                 onUpdateStatus={handleUpdateAptStatus}
               />
             )}
+
+            {tab === "study" && <AdminStudy onToast={showToast} />}
           </>
         )}
       </main>

@@ -565,3 +565,93 @@ ESLint: 0 errors after all five features (verified with a full re-lint pass, inc
 
 The Node.js backend (`server/` in the earlier full-stack project) is preserved separately and still works standalone — this session adds a Java alternative alongside it rather than deleting the original.
 
+---
+
+### 📌 Session 10 — Feedback Module (Research Study)
+
+Implements the planned feedback module from the synopsis (Chapters 5 and 6.2): feedback checkpoint, reward engine, quality gate, and the admin study dashboard.
+
+#### Backend (`backend/`)
+
+| Change | Description |
+|------|-------------|
+| `model/Feedback.java` | **CREATE** — one submission: ratings, text, quality components (D, U, C, Q), reward outcome. Holds only the anonymous study ID, no patient identifiers. Unique on `appointmentId` |
+| `model/Patient.java` | **EDIT** — added `studyGroup`, `studyId`, `consentAt` |
+| `repository/FeedbackRepository.java` | **CREATE** |
+| `repository/PatientRepository.java`, `AppointmentRepository.java` | **EDIT** — group counts, study-ID check, completed-visit queries |
+| `service/StudyService.java` | **CREATE** — balanced random group assignment (smallest group, ties random) and anonymous study IDs |
+| `service/QualityScorer.java`, `SentimentLexicon.java` | **CREATE** — `Q = w1*D + w2*U + w3*C` with a placeholder lexicon for C |
+| `service/RewardService.java` | **CREATE** — group rules A/B/C/D, simulated points and discount codes |
+| `config/StudyProperties.java`, `StudyConfig.java` | **CREATE** — `study.*` settings; fails at startup if weights do not sum to 1 |
+| `controller/FeedbackController.java` | **CREATE** — `GET /status`, `POST /`, `GET /stats`, `GET /export` |
+| `controller/AuthController.java` | **EDIT** — registration assigns the study group and ID |
+| `dto/` | **CREATE** — 7 request/response records |
+| `application.properties` | **EDIT** — `study.*` parameters (weights 0.4/0.3/0.3, threshold 0.75, 50 points, 10% discount) |
+| `src/test/...` | **CREATE** — unit tests for scoring, rewards, assignment, CSV export |
+
+#### Frontend (`frontend/src/`)
+
+| Change | Description |
+|------|-------------|
+| `common/StarRating.jsx` | **CREATE** — keyboard-accessible 1–5 star input |
+| `patient/FeedbackModal.jsx` | **CREATE** — the checkpoint form (wireframe Fig 6.6) and thank-you screen |
+| `patient/FeedbackPrompt.jsx` | **CREATE** — banner for visits waiting for feedback |
+| `patient/PatientFeedback.jsx` | **CREATE** — Feedback tab: pending, history, rewards |
+| `patient/PatientPortal.jsx`, `PatientAppointments.jsx` | **EDIT** — load feedback status, banner, tab, "Give feedback" button on completed visits |
+| `admin/AdminStudy.jsx` | **CREATE** — study dashboard with CSV export |
+| `admin/AdminPanel.jsx` | **EDIT** — "Feedback Study" tab |
+| `utils/api.js` | **EDIT** — feedback API helpers |
+
+**Decisions worth knowing:** patients never see their group letter or Q; the gate checks effort, not positivity; group D receives points (configurable) so D can be compared cleanly with B; a text-less submission can never earn the gated reward.
+
+**Verification note:** Maven and npm were not available where this was written, so the app was not started and the UI was not opened in a browser. The whole backend (existing and new code) was compiled against stubs of the Spring/JPA APIs, the unit tests and a 38-check end-to-end scenario (validation, ownership, one feedback per appointment, rewards per group, stats, export) were run against in-memory repositories, and the JSX was syntax-checked. Run `mvn test`, `mvn spring-boot:run` and `npm run dev` locally and report anything that differs.
+
+
+---
+
+### 📌 Session 11 — Analysis Pipeline: ML Models, Measures & Statistics (Python, `analysis/`)
+
+Implements what the synopsis (Ch. 5.2.4, 5.3, 6.3) and paper (Sec. IV-E/F, V) listed as "planned".
+
+| Item | Description |
+|------|-------------|
+| `synth.py` | **CREATE** — SYNTHETIC labelled-data generator + validated loader for real labelled CSV (`text` + 5 aspect columns) |
+| `baseline.py` | **CREATE** — TF-IDF (word + char n-grams) + Logistic Regression / linear SVM, one classifier per aspect |
+| `bert_model.py` | **CREATE** — DistilBERT/BERT encoder with 5 aspect heads, training loop, save/load, offline smoke test |
+| `evaluate.py` | **CREATE** — per-aspect precision/recall/F1, latency per review |
+| `measures.py` | **CREATE** — mixed-review rate, masked-negative rate, McNemar overall-vs-aspect |
+| `stats_tests.py` | **CREATE** — chi-square/permutation/Fisher+Holm, Kruskal-Wallis + pairwise MWU+Holm, effect sizes, Wilson CIs |
+| `annotation.py` | **CREATE** — Cohen's kappa between two annotators |
+| `pipeline.py` | **CREATE** — backend CSV export → RQ1–RQ4 report (`report.md`, `results.json`) + model comparison table |
+| `serve.py` | **CREATE** — local 127.0.0.1 inference service for the backend |
+| `service/ModelSentimentClient.java` | **CREATE** — optional client for `serve.py` with timeout, cooldown and fallback |
+| `SentimentLexicon.java`, `StudyProperties.java`, `StudyConfig.java`, `application.properties` | **EDIT** — `study.sentiment.model-url` hook; empty = word list as before |
+| `src/test/.../ModelSentimentClientTest.java`, `analysis/tests/test_analysis.py` | **CREATE** — Java hook tests, 13 pytest tests |
+
+**Verification note:** pytest (13 tests) passes. Response-rate code reproduces the paper's Table IV (χ²(3)=11.1, p=0.011). The Java hook was compiled with the JDK compiler and run against the live Python service (model used, fallback when the service is down, cooldown). Not verified here: `mvn test` / the full Spring app (no Maven), and the DistilBERT code was only syntax-checked because PyTorch could not be installed in that environment and pretrained weights cannot be downloaded there. All data in `analysis/data/` is synthetic/fake.
+
+---
+
+### 📌 Session 12 — Final run on real survey data (19 Nov 2026, before Viva-III)
+
+| Item | Description |
+|------|-------------|
+| `analysis/data/real_survey_clean.csv`, `real_survey_labelled.csv` | **CREATE** — the 28 real survey responses (cleaned) + aspect labels (single annotator) |
+| `analysis/build_labelled.py`, `data/handwritten_labelled.csv`, `data/labelled.csv` | **CREATE** — 87 hand-written labelled reviews (English/Hinglish/typos) + merged file |
+| `analysis/medbook_analysis/clause_model.py` | **CREATE** — clause-level rule/lexicon aspect model (EN + Hinglish); `--model clause` in pipeline and serve |
+| `analysis/medbook_analysis/_compat.py` | **CREATE** — exact McNemar / Holm / Wilson fallbacks when `statsmodels` is not installed (used automatically) |
+| `analysis/run_final.py` | **CREATE** — evaluation: TF-IDF LR/SVM vs clause model vs majority baseline; RQ4 on the real data |
+| `analysis/sim/` | **CREATE** — simulated A–D pilot scored by the real Java classes; `GateRun.java` runs the gate on real texts |
+| `analysis/results_final/` | **CREATE** — all outputs + README stating what is real vs simulated |
+| `analysis/data/annotator2_TEMPLATE.csv` | **CREATE** — blank file for the 2nd annotator (Cohen's kappa) |
+| `evaluate.py`, `measures.py`, `stats_tests.py`, `pipeline.py` | **EDIT** — index-alignment fix, compat imports, `clause` model option |
+
+**Verification:** Python tests 20/20 pass (13 old + 7 new). `QualityScorer`, `SentimentLexicon`, `ModelSentimentClient`, `RewardService` compiled with the JDK compiler and run on real texts against the live Python service. **Not verified:** Maven build / `mvn test`, `npm run build`, the UI in a browser; DistilBERT not trained (no torch/internet).
+
+### 📌 Session 12b — Demo data through the real API
+
+| Item | Description |
+|------|-------------|
+| `tools/seed_study_via_api.py` | **CREATE** — registers N patients (groups assigned by the backend), books + completes appointments (doctor accounts), and submits feedback for a share of them per assumed response rates (A 25 / B 55 / C 60 / D 50 %). Texts = real survey responses + hand-written reviews. Data then appears in Admin → Feedback Study. |
+
+**Verified:** script logic against a local mock of the API (request shapes taken from the controllers' source). **Not verified:** against the real Spring backend (not runnable in the authoring environment). Response behaviour is assumed, not measured — disclose this when presenting.

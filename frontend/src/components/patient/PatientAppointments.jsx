@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Badge from "../common/Badge";
 import QueueBadge from "./QueueBadge";
 
-export default function PatientAppointments({ myAppointments, doctors, onCancel }) {
+export default function PatientAppointments({ myAppointments, doctors, onCancel, pendingFeedbackIds = [], onGiveFeedback }) {
   const [filterStatus, setFilterStatus] = useState("all");
 
   const filtered = filterStatus === "all"
@@ -152,6 +152,23 @@ export default function PatientAppointments({ myAppointments, doctors, onCancel 
                         }}
                       >
                         Cancel Booking
+                      </button>
+                    )}
+                    {apt.status === "completed" && onGiveFeedback && pendingFeedbackIds.includes(apt.id) && (
+                      <button
+                        onClick={() => onGiveFeedback(apt.id)}
+                        style={{
+                          background: "#f0fdfa",
+                          color: "#0f766e",
+                          border: "1px solid #99f6e4",
+                          padding: "6px 14px",
+                          borderRadius: 8,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Give feedback
                       </button>
                     )}
                   </div>

@@ -30,4 +30,13 @@ public class Patient {
     private Integer age;
     private String gender;
     private String registeredAt;
+
+    // ---- Feedback study (see StudyService) ----
+    // Random group A-D, fixed once assigned and stored server-side only.
+    private String studyGroup;
+    // Anonymised participant id used in the Feedback table and in exports.
+    @Column(unique = true)
+    private String studyId;
+    // ISO timestamp of the patient's informed consent to take part in the study.
+    private String consentAt;
 }

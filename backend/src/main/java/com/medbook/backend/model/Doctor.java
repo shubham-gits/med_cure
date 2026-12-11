@@ -4,6 +4,7 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -52,14 +53,12 @@ public class Doctor {
     // in_clinic | in_surgery | emergency_call | clinic_closed
     private String clinicStatus;
 
-
-
-    @ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "doctor_available_days", joinColumns = @jakarta.persistence.JoinColumn(name = "doctor_id"))
     @Column(name = "available_day")
     private List<String> available = new ArrayList<>();
 
-    @ElementCollection(fetch = jakarta.persistence.FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "doctor_slots", joinColumns = @jakarta.persistence.JoinColumn(name = "doctor_id"))
     @Column(name = "slot")
     private List<String> slots = new ArrayList<>();

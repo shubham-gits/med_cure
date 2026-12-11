@@ -123,3 +123,41 @@ export async function fetchQueueEstimate(doctorId, date, time) {
   const params = new URLSearchParams({ doctorId, date, time });
   return apiFetch(`/api/appointments/queue?${params.toString()}`);
 }
+
+// ---------------- Feedback study ----------------
+
+// Patient: pending checkpoints, the reward on offer, own history and totals.
+export async function fetchFeedbackStatus() {
+  return apiFetch("/api/feedback/status");
+}
+
+export async function submitFeedback(payload) {
+  return apiFetch("/api/feedback", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// Admin: group-wise study measures.
+export async function fetchFeedbackStats() {
+  return apiFetch("/api/feedback/stats");
+}
+
+// Admin: anonymised CSV for the analysis pipeline. Uses fetch directly (not
+// apiFetch) because the response is a file, not JSON.
+export async function downloadFeedbackCsv() {
+  const session = getSession();
+  const res = await fetch(`${API_URL}/api/feedback/export`, {
+    headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+  });
+  if (!res.ok) throw new Error("Could not export the feedback data.");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "medbook-feedback-export.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

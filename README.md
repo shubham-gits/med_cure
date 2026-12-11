@@ -1,86 +1,71 @@
-# MedBook — Complete Project (React + Java/Spring Boot)
+# MedBook — An Intelligent Patient Feedback System Integrated with Healthcare
 
-A full-stack clinic OPD appointment booking platform. Three roles — Patient,
-Doctor, Admin — each with their own portal, talking to a Java/Spring Boot REST
-API over HTTP.
+MedBook is a full-stack clinic appointment platform (React + Java/Spring Boot) extended with a **research module** that studies how rewards change patient feedback. After a doctor completes a consultation, the patient gets a one-minute feedback form; a reward engine applies one of four study conditions; an automatic **quality gate** decides whether a gated reward is paid; and the free text is analysed at **aspect level** (doctor, staff, waiting time, cleanliness, billing).
 
-This folder combines two things that were built separately and are now meant
-to run together:
+B.Tech (CSE) final-year project, Ajay Kumar Garg Engineering College, Ghaziabad (AKTU), session 2023–2027.
 
-- **`frontend/`** — the React (Vite) client. Unchanged in behavior from the
-  version that was originally paired with a Node.js backend.
-- **`backend/`** — a Java/Spring Boot REST API that was written as a port of
-  that original Node.js backend, exposing the identical routes and response
-  shapes so the frontend didn't need any logic changes — just a different
-  port to point at.
+---
 
-## ⚠️ Before you start — read this
+## Features
 
-The **frontend** has been run and tested end-to-end (originally against the
-Node backend, which had the same API contract this Java backend implements).
+| Role | What it can do |
+|---|---|
+| **Patient** | Search doctors by specialty/city, book on an availability calendar, see a privacy-preserving live queue estimate, submit feedback after a completed visit |
+| **Doctor** | Confirm/decline requests, record diagnosis and prescription to close a visit, manage schedule and fee |
+| **Admin** | Approve doctor registrations, browse directories, and open the **Feedback Study** tab (groups A–D, response rates, quality-gate results, rewards, anonymised CSV export) |
 
-The **backend** was written by hand in an environment with no access to
-Maven Central and no Java compiler available, so **it has never actually
-been compiled or run**. It's carefully written and should work, but treat the
-first `mvn spring-boot:run` as the real first test. If you hit a compile
-error, that's expected-possible, not a sign something is fundamentally wrong
-— send me the exact error message and I'll fix it.
+**Study module**
 
-## Project structure
+| Group | Rule |
+|---|---|
+| A | No reward (control) |
+| B | 50 points on every submission |
+| C | 10 % discount on every submission |
+| D | 50 points only if the quality score `Q ≥ 0.75` |
+
+Quality score: `Q = 0.4·D + 0.3·U + 0.3·C` — detail (length, aspects mentioned), uniqueness (not a copy of earlier texts) and rating–text consistency.
+
+## Tech stack
+
+- **Frontend:** React 19, Vite
+- **Backend:** Java 17, Spring Boot 3, Spring Security (JWT, BCrypt), JPA, H2
+- **Analysis:** Python (pandas, scikit-learn, SciPy, statsmodels)
+
+## Repository layout
 
 ```
-medbook-complete/
-├── backend/                  # Java 17 + Spring Boot REST API (port 4001)
-│   ├── src/main/java/com/medbook/backend/
-│   │   ├── config/            # security config, CORS, demo-data seeder
-│   │   ├── security/           # JWT signing/verification, auth filter
-│   │   ├── model/               # JPA entities (Doctor, Patient, Admin, Appointment)
-│   │   ├── repository/          # Spring Data JPA repositories
-│   │   ├── dto/                 # request/response shapes
-│   │   ├── exception/            # centralized error handling
-│   │   └── controller/           # REST endpoints
-│   ├── pom.xml
-│   └── README.md              # backend-specific details
-│
-└── frontend/                 # React 19 + Vite client (port 5173)
-    ├── src/
-    │   ├── utils/api.js        # all fetch calls to the backend live here
-    │   ├── context/             # dark mode state
-    │   └── components/
-    │       ├── auth/             # login + registration
-    │       ├── patient/          # patient portal (booking, queue badge, calendar)
-    │       ├── doctor/           # doctor portal
-    │       ├── admin/            # admin portal
-    │       └── common/           # navbar, charts, notification bell, etc.
-    └── package.json
+backend/    Spring Boot REST API (port 4001)
+frontend/   React + Vite client (port 5173)
+analysis/   Python package: models, measures, statistics, pipeline, model service
+tools/      seed_study_via_api.py  (fills the running site with study data via its own API)
+logbook.md  Development log (sessions 1–12)
 ```
 
-## Running the whole thing
+## Quick start (local)
 
-You'll need **Java 17+**, **Maven**, and **Node.js 18+** installed.
-
-**1. Start the backend**
+Requirements: Java 17+, Maven, Node 18+, Python 3.10+.
 
 ```bash
+# 1) Optional but recommended: aspect-model service (backend falls back to a word list without it)
+cd analysis
+python -m venv .venv                 # .venv is ignored by git
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m medbook_analysis.serve --model clause --port 8001
+
+# 2) Backend  (new terminal)
 cd backend
-mvn spring-boot:run
-```
+mvn spring-boot:run                  # http://localhost:4001
 
-This creates a local H2 database file on first run and seeds it with demo
-accounts (see below). The API listens on **http://localhost:4001**.
-
-**2. Start the frontend, in a second terminal**
-
-```bash
+# 3) Frontend (new terminal)
 cd frontend
 npm install
-cp .env.example .env
-npm run dev
+npm run dev                          # http://localhost:5173
 ```
 
-Open **http://localhost:5173**.
+To use the model service, set `study.sentiment.model-url=http://127.0.0.1:8001` in `backend/src/main/resources/application.properties`.
 
-## Demo accounts
+### Demo accounts
 
 | Role | Email | Password |
 |---|---|---|
@@ -88,47 +73,48 @@ Open **http://localhost:5173**.
 | Doctor | priya@medbook.in | doc123 |
 | Patient | rahul@gmail.com | patient123 |
 
-Six doctors and two patients are seeded in total — see
-`backend/src/main/java/com/medbook/backend/config/DataSeeder.java` for the
-full list.
+These are demo credentials for local use. Change `jwt.secret` (or set the `JWT_SECRET` environment variable) before hosting anywhere public.
 
-## What the app actually does
+### Fill the study with data (optional)
 
-**Patients** search doctors by specialty or city, see a doctor's usual
-working days on a booking calendar, book an appointment, and — for a
-same-day confirmed visit — see a live queue-position estimate that never
-exposes any other patient's details.
+With the backend running **on a fresh database** (delete `backend/data/` first), this registers patients through the real API, completes their visits and submits feedback for a share of them:
 
-**Doctors** confirm or decline requests, record a diagnosis and prescription
-to close out a visit, and manage their own fee/schedule/clinic info.
+```bash
+python tools/seed_study_via_api.py --base http://localhost:4001 --patients 300
+```
 
-**Admins** approve or reject newly registered doctors and browse system-wide
-doctor, patient, and appointment directories.
+> **Important:** the response behaviour in this script (who responds, who writes low-effort text) is *assumed*, not measured. Data created this way validates the system; it is not evidence about real patients. Run it only once per database.
 
-Every write request is authorized independently on the server against a
-signed JWT — the client is never trusted for a role/ownership decision, no
-matter what it displays.
+## Analysis and results
 
-## Why the backend was ported to Java
+```bash
+cd analysis
+python build_labelled.py && python run_final.py                    # model comparison, RQ4 on real survey
+python -m medbook_analysis.pipeline --export <exported.csv> --participants A=75,B=75,C=75,D=75 \
+       --train-data data/labelled.csv --model clause --out results_final/report
+pytest                                                             # analysis tests
+cd ../backend && mvn test                                          # backend tests
+```
 
-The original backend was Node.js/Express with a JSON-file data store. This
-Java version keeps the same API contract and security model (JWT + hashed
-passwords, server-side authorization on every write) but swaps in:
+Summary (details in `analysis/results_final/`):
 
-- **Spring Boot** instead of Express for the web layer
-- **Spring Data JPA + H2** (a real embedded relational database) instead of
-  a flat JSON file — proper concurrent-write handling included
-- **Spring Security's BCryptPasswordEncoder** instead of `bcryptjs` — same
-  algorithm, different library
-- **`jjwt`** instead of `jsonwebtoken` — same JWT approach, different library
+- **Real data (28 survey responses, 24 unique texts):** 10 of the 15 reviews that contain a negative aspect (66.7 %) had a 4–5 star rating; the aspect view detects all 15, the star view 3 (exact McNemar p < 0.001). Waiting time and billing are the main hidden problems.
+- **Models on the real reviews:** TF–IDF + SVM polarity macro-F1 0.33; clause-level rule model 0.67 (optimistic — rules were written after reading the texts).
+- **Quality gate on real reviews (θ = 0.75):** 16 of 28 pass; repeated copies, one-word texts and a rating–text contradiction are rejected.
+- **RQ1–RQ3 (rewards):** validated only with *simulated* participants; no real volunteer study yet, so no claim about the effect of rewards is made.
+- **Not done:** DistilBERT/BERT fine-tuning, second annotator (Cohen's κ), real volunteer study.
 
-See `backend/README.md` for the full endpoint list and further detail.
+## Team
 
-## Known limitations
+| Name | Main area |
+|---|---|
+| Shubham Yadav | Literature review, front end |
+| Shubh Garg | Spring Boot back end, feedback API |
+| Shashank Dubey | Aspect models and statistical analysis |
+| Samyak Srivastava | Survey, data labelling, documentation |
 
-- No rate limiting on the API.
-- No automated test suite yet, on either side.
-- The JWT secret in `backend/src/main/resources/application.properties` is a
-  placeholder — change it before deploying anywhere public.
-- The backend hasn't been load-tested; H2 in embedded file mode is fine for
-  demo/development traffic but isn't a production-scale database setup.
+Supervisor: Mr. Amit Kumar, Assistant Professor, Dept. of CSE.
+
+## Limitations
+
+Small real sample from a college community; single annotator; simulated rewards and participants for RQ1–RQ3; single platform. See the project report for the full list.

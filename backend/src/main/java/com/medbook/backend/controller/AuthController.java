@@ -10,6 +10,7 @@ import com.medbook.backend.repository.DoctorRepository;
 import com.medbook.backend.repository.PatientRepository;
 import com.medbook.backend.security.AuthUtil;
 import com.medbook.backend.security.JwtUtil;
+import com.medbook.backend.service.StudyService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,14 +31,17 @@ public class AuthController {
     private final AdminRepository adminRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final StudyService studyService;
 
     public AuthController(DoctorRepository doctorRepository, PatientRepository patientRepository,
-                           AdminRepository adminRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+                           AdminRepository adminRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
+                           StudyService studyService) {
         this.doctorRepository = doctorRepository;
         this.patientRepository = patientRepository;
         this.adminRepository = adminRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.studyService = studyService;
     }
 
     @PostMapping("/login")
@@ -103,6 +107,8 @@ public class AuthController {
         patient.setAge(req.getAge());
         patient.setGender(req.getGender());
         patient.setRegisteredAt(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
+        // Feedback study: balanced random group (A-D) + anonymous study id, fixed from registration.
+        studyService.assignStudyFields(patient);
         patientRepository.save(patient);
 
         String token = jwtUtil.generateToken(patient.getId(), "patient");
